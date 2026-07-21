@@ -1,0 +1,46 @@
+# Mi Rutina Semanal — PWA
+
+App de checklist diario para tu rutina (proyectos, gym, curso, lectura, etc.), con racha estilo TikTok y calendario de progreso.
+
+## Desplegar en Vercel
+
+### Opción A — Arrastrar y soltar (más rápido, sin GitHub)
+1. Entra a https://vercel.com/new
+2. Busca la opción de subir una carpeta ("Deploy" → arrastra esta carpeta completa, o usa el botón de subir proyecto sin Git)
+3. Vercel detecta que es un sitio estático y lo despliega solo
+4. Te da una URL tipo `https://tu-proyecto.vercel.app`
+
+### Opción B — Con GitHub (recomendado si vas a seguir editando)
+1. Crea un repo nuevo en GitHub y sube estos archivos:
+   ```
+   git init
+   git add .
+   git commit -m "Mi rutina PWA"
+   git branch -M main
+   git remote add origin https://github.com/TU_USUARIO/mi-rutina.git
+   git push -u origin main
+   ```
+2. Entra a https://vercel.com/new, conecta tu cuenta de GitHub
+3. Selecciona el repo — Vercel lo detecta como sitio estático (no necesita build command)
+4. Dale "Deploy"
+
+### Opción C — Vercel CLI
+```
+npm install -g vercel
+cd mi-rutina-pwa
+vercel
+```
+Sigue las instrucciones en pantalla (te pedirá loguearte la primera vez).
+
+## Instalar en tu iPhone (agregar a pantalla de inicio)
+1. Abre la URL de Vercel en **Safari** (tiene que ser Safari, no Chrome, para que funcione como PWA en iOS)
+2. Toca el botón de compartir (el cuadro con la flecha hacia arriba)
+3. Baja y toca "Agregar a pantalla de inicio"
+4. Dale un nombre y toca "Agregar"
+
+Ya te va a quedar como un ícono más en tu celular, y abre en pantalla completa sin la barra de Safari.
+
+## Notas técnicas
+- Los datos (tus checks y actividades personalizadas) se guardan en `localStorage` del navegador — es decir, quedan guardados en ese dispositivo/navegador específico. Si cambias de celular o borras datos de Safari, se pierden.
+- El Service Worker (`sw.js`) cachea los archivos para que la app cargue incluso sin conexión.
+- Si quieres que tus datos se sincronicen entre dispositivos (por ejemplo ver tu progreso desde el celular y la computadora), lo siguiente sería agregar una base de datos real (Supabase es buena opción, ya la usas en otros proyectos) — avísame si quieres que lo armemos así.
