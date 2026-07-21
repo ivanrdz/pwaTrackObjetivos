@@ -15,6 +15,9 @@
 <meta name="apple-mobile-web-app-title" content="Mi Rutina">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 
+<!-- Supabase client SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <title>Mi Rutina Semanal</title>
 <style>
   :root{
@@ -581,29 +584,29 @@ function dateKeyForDow(dow){
   return d.toISOString().slice(0,10);
 }
 
-// ==================== STORAGE (localStorage-based, works standalone) ====================
-// This app runs as a standalone PWA, so we use localStorage instead of Claude's
-// artifact-only window.storage API. Same async interface is kept for minimal changes.
+// ==================== STORAGE (Supabase) ====================
+// Config: fill in your own project's URL and publishable key from
+// Supabase → Settings → API Keys. Safe to keep public — access is
+// controlled by the RLS policies you set up in supabase_schema.sql.
 
-const appStorage = {
-  async get(key){
-    const raw = localStorage.getItem(key);
-    if(raw === null) return null;
-    return {key, value: raw};
-  },
-  async set(key, value){
-    localStorage.setItem(key, value);
-    return {key, value};
-  }
-};
+const SUPABASE_URL = 'https://mrykdybmpkvzqwqggyefk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_W-6aLxr2WV_rmlW71i3uvg_Ti8CYrYe';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 async function loadChecks(dateKey){
-  try{
-    const res = await appStorage.get('checks:' + dateKey);
-    return res ? JSON.parse(res.value) : {};
-  }catch(e){
+  const { data, error } = await sb
+    .from('checks')
+    .select('task_id, done')
+    .eq('date_key', dateKey);
+
+  if(error){
+    console.error('Error cargando checks', error);
     return {};
   }
+  const result = {};
+  (data || []).forEach(row => { result[row.task_id] = row.done; });
+  return result;
 }
 
 async function withRetry(fn, attempts = 3){
@@ -623,30 +626,47 @@ async function withRetry(fn, attempts = 3){
 
 async function saveChecks(dateKey, checks){
   return withRetry(async () => {
-    const result = await appStorage.set('checks:' + dateKey, JSON.stringify(checks));
-    if(!result){
-      throw new Error('Storage devolvió null');
-    }
+    const rows = Object.keys(checks).map(taskId => ({
+      date_key: dateKey,
+      task_id: taskId,
+      done: !!checks[taskId],
+      updated_at: new Date().toISOString()
+    }));
+    if(rows.length === 0) return true;
+
+    const { error } = await sb
+      .from('checks')
+      .upsert(rows, { onConflict: 'date_key,task_id' });
+
+    if(error) throw error;
     return true;
   });
 }
 
 async function loadCustomTasks(){
-  try{
-    const res = await appStorage.get('custom_tasks');
-    return res ? JSON.parse(res.value) : [];
-  }catch(e){
+  const { data, error } = await sb
+    .from('custom_tasks')
+    .select('id, label, day, time, duration');
+
+  if(error){
+    console.error('Error cargando actividades personalizadas', error);
     return [];
   }
+  return data || [];
 }
 
 async function saveCustomTasks(list){
-  try{
-    await withRetry(() => appStorage.set('custom_tasks', JSON.stringify(list)));
-  }catch(e){
-    console.error('Error guardando actividades', e);
-    throw e;
-  }
+  await withRetry(async () => {
+    // Replace-all approach: simplest way to keep this in sync with the
+    // in-memory list, since adds/deletes always pass the full current list.
+    const { error: delErr } = await sb.from('custom_tasks').delete().not('id', 'is', null);
+    if(delErr) throw delErr;
+
+    if(list.length > 0){
+      const { error: insErr } = await sb.from('custom_tasks').insert(list);
+      if(insErr) throw insErr;
+    }
+  });
 }
 
 

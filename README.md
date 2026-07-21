@@ -41,6 +41,7 @@ Sigue las instrucciones en pantalla (te pedirá loguearte la primera vez).
 Ya te va a quedar como un ícono más en tu celular, y abre en pantalla completa sin la barra de Safari.
 
 ## Notas técnicas
-- Los datos (tus checks y actividades personalizadas) se guardan en `localStorage` del navegador — es decir, quedan guardados en ese dispositivo/navegador específico. Si cambias de celular o borras datos de Safari, se pierden.
-- El Service Worker (`sw.js`) cachea los archivos para que la app cargue incluso sin conexión.
-- Si quieres que tus datos se sincronicen entre dispositivos (por ejemplo ver tu progreso desde el celular y la computadora), lo siguiente sería agregar una base de datos real (Supabase es buena opción, ya la usas en otros proyectos) — avísame si quieres que lo armemos así.
+- Los datos (tus checks y actividades personalizadas) se guardan en **Supabase** (Postgres en la nube) — se sincronizan entre cualquier dispositivo donde abras la app.
+- Antes de desplegar, corre `supabase_schema.sql` en el SQL Editor de tu proyecto de Supabase para crear las tablas.
+- La URL y la key pública de Supabase están directamente en `index.html` (son seguras de exponer en el navegador; el control de acceso real vive en las políticas de RLS de las tablas, no en ocultar la key).
+- El Service Worker (`sw.js`) cachea los archivos estáticos para que la app cargue offline, pero necesitas conexión para leer/guardar tus checks (viven en Supabase, no local).
