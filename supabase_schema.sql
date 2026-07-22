@@ -4,6 +4,7 @@ create table if not exists checks (
   date_key text not null,        -- formato YYYY-MM-DD
   task_id text not null,         -- id de la actividad (ej. 'proj_am', 'gym', 'custom_172...')
   done boolean not null default false,
+  cancelled boolean not null default false, -- actividad cancelada ese día (no cuenta en el %)
   updated_at timestamptz not null default now(),
   unique (date_key, task_id)
 );
@@ -15,6 +16,7 @@ create table if not exists custom_tasks (
   day int not null,              -- 0=Domingo ... 6=Sábado
   time text,                     -- formato HH:MM, puede ser null
   duration int,                  -- minutos, puede ser null
+  emoji text,                    -- emoji opcional para la actividad
   created_at timestamptz not null default now()
 );
 

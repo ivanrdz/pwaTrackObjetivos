@@ -31,6 +31,33 @@
     --done:#2dd4bf;
     --border:#2a2f3a;
   }
+  :root.light{
+    --bg:#f5f6fa;
+    --card:#ffffff;
+    --card2:#eef0f5;
+    --accent:#0d9488;
+    --accent2:#db2777;
+    --text:#1a1d24;
+    --muted:#6b7280;
+    --done:#0d9488;
+    --border:#e2e5eb;
+  }
+  .home-header-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .theme-toggle-btn{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:50%;
+    width:38px;
+    height:38px;
+    font-size:1.1rem;
+    cursor:pointer;
+    line-height:1;
+  }
+  .theme-toggle-btn:hover{border-color:var(--accent);}
   *{box-sizing:border-box;}
   body{
     margin:0;
@@ -195,6 +222,22 @@
     outline:none;
     border-color:var(--accent);
   }
+  .emoji-picker{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .emoji-option{
+    background:var(--card2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    font-size:1.1rem;
+    padding:6px 9px;
+    cursor:pointer;
+    line-height:1;
+  }
+  .emoji-option:hover{border-color:var(--accent);}
+  .emoji-option.selected{border-color:var(--accent);background:rgba(94,234,212,0.15);}
   .field-row{
     display:flex;
     gap:10px;
@@ -222,6 +265,41 @@
     border-radius:6px;
   }
   .task-delete:hover{color:#f87171;background:var(--card2);}
+
+  .task-cancel-btn{
+    flex:0 0 auto;
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-size:1rem;
+    padding:4px 8px;
+    cursor:pointer;
+    border-radius:6px;
+  }
+  .task-cancel-btn:hover{color:var(--accent2);background:var(--card2);}
+  .task.cancelled{opacity:0.5;}
+  .task.cancelled .task-label{text-decoration:line-through;}
+  .task.cancelled .task-cancel-btn{color:var(--accent2);}
+
+  .global-loader{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(15,17,21,0.55);
+    z-index:80;
+    align-items:center;
+    justify-content:center;
+    backdrop-filter:blur(1px);
+  }
+  .global-loader.show{display:flex;}
+  .spinner-lg{
+    width:36px;
+    height:36px;
+    border:3px solid var(--border);
+    border-top-color:var(--accent);
+    border-radius:50%;
+    animation: spin 0.7s linear infinite;
+  }
 
   .task{position:relative;overflow:visible;}
   .burst-emoji{
@@ -402,12 +480,17 @@
 </style>
 </head>
 <body>
+<div class="global-loader" id="globalLoader"><div class="spinner-lg"></div></div>
+
 <div class="wrap">
 
   <!-- ==================== HOME VIEW ==================== -->
   <div id="homeView">
     <div class="home-header">
-      <h1>Mi Rutina</h1>
+      <div class="home-header-top">
+        <h1>Mi Rutina</h1>
+        <button id="themeToggleBtn" class="theme-toggle-btn" title="Cambiar tema">🌙</button>
+      </div>
       <div class="sub">Tu progreso día a día</div>
     </div>
 
@@ -478,6 +561,24 @@
       <label>Duración (opcional, en minutos)</label>
       <input type="number" id="newDuration" placeholder="Ej. 30" min="1">
     </div>
+    <div class="field">
+      <label>Emoji (opcional, para que se vea más divertido)</label>
+      <div class="emoji-picker" id="emojiPicker">
+        <button type="button" class="emoji-option" data-emoji="💻">💻</button>
+        <button type="button" class="emoji-option" data-emoji="🏋️">🏋️</button>
+        <button type="button" class="emoji-option" data-emoji="📚">📚</button>
+        <button type="button" class="emoji-option" data-emoji="🎯">🎯</button>
+        <button type="button" class="emoji-option" data-emoji="📞">📞</button>
+        <button type="button" class="emoji-option" data-emoji="🧘">🧘</button>
+        <button type="button" class="emoji-option" data-emoji="🎨">🎨</button>
+        <button type="button" class="emoji-option" data-emoji="☕">☕</button>
+        <button type="button" class="emoji-option" data-emoji="🛒">🛒</button>
+        <button type="button" class="emoji-option" data-emoji="💰">💰</button>
+        <button type="button" class="emoji-option" data-emoji="🚗">🚗</button>
+        <button type="button" class="emoji-option" data-emoji="🎮">🎮</button>
+      </div>
+      <input type="text" id="newEmoji" placeholder="O escribe/pega tu propio emoji" maxlength="4" style="margin-top:8px;">
+    </div>
     <button class="add-btn" id="addBtn">Agregar al día</button>
   </div>
   </div><!-- /weekView -->
@@ -495,6 +596,37 @@
 </div>
 
 <script>
+let loaderDepth = 0;
+function showLoader(){
+  loaderDepth++;
+  document.getElementById('globalLoader').classList.add('show');
+}
+function hideLoader(){
+  loaderDepth = Math.max(0, loaderDepth - 1);
+  if(loaderDepth === 0) document.getElementById('globalLoader').classList.remove('show');
+}
+
+function applyTheme(theme){
+  document.documentElement.classList.toggle('light', theme === 'light');
+  const btn = document.getElementById('themeToggleBtn');
+  if(btn) btn.textContent = theme === 'light' ? '☀️' : '🌙';
+}
+
+function toggleTheme(){
+  const isLight = document.documentElement.classList.contains('light');
+  const next = isLight ? 'dark' : 'light';
+  applyTheme(next);
+  try{ localStorage.setItem('theme', next); }catch(e){}
+}
+
+(function initTheme(){
+  let saved = 'dark';
+  try{ saved = localStorage.getItem('theme') || 'dark'; }catch(e){}
+  applyTheme(saved);
+})();
+
+document.getElementById('themeToggleBtn').onclick = toggleTheme;
+
 const DAY_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const SHORT_NAMES = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
@@ -579,13 +711,22 @@ function getDayType(dow){
 let selectedDow = new Date().getDay();
 let currentDateKey = null;
 
+// Local-date formatter — NEVER use toISOString() for date keys, since that
+// converts to UTC and can shift the date depending on time of day + timezone.
+function ymd(date){
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function dateKeyForDow(dow){
   // Get the date key for the most recent occurrence of this dow (today if it matches, else within last 7 days)
   const today = new Date();
   const diff = (today.getDay() - dow + 7) % 7;
   const d = new Date(today);
   d.setDate(today.getDate() - diff);
-  return d.toISOString().slice(0,10);
+  return ymd(d);
 }
 
 // ==================== STORAGE (Supabase) ====================
@@ -601,7 +742,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 async function loadChecks(dateKey){
   const { data, error } = await sb
     .from('checks')
-    .select('task_id, done')
+    .select('task_id, done, cancelled')
     .eq('date_key', dateKey);
 
   if(error){
@@ -609,7 +750,9 @@ async function loadChecks(dateKey){
     return {};
   }
   const result = {};
-  (data || []).forEach(row => { result[row.task_id] = row.done; });
+  (data || []).forEach(row => {
+    result[row.task_id] = { done: !!row.done, cancelled: !!row.cancelled };
+  });
   return result;
 }
 
@@ -628,12 +771,13 @@ async function withRetry(fn, attempts = 3){
   throw lastErr;
 }
 
-async function saveChecks(dateKey, checks){
+async function saveChecks(dateKey, state){
   return withRetry(async () => {
-    const rows = Object.keys(checks).map(taskId => ({
+    const rows = Object.keys(state).map(taskId => ({
       date_key: dateKey,
       task_id: taskId,
-      done: !!checks[taskId],
+      done: !!(state[taskId] && state[taskId].done),
+      cancelled: !!(state[taskId] && state[taskId].cancelled),
       updated_at: new Date().toISOString()
     }));
     if(rows.length === 0) return true;
@@ -650,7 +794,7 @@ async function saveChecks(dateKey, checks){
 async function loadCustomTasks(){
   const { data, error } = await sb
     .from('custom_tasks')
-    .select('id, label, day, time, duration');
+    .select('id, label, day, time, duration, emoji');
 
   if(error){
     console.error('Error cargando actividades personalizadas', error);
@@ -692,26 +836,36 @@ function formatTimeLabel(time, duration){
 let currentTasks = [];
 let currentChecks = {};
 
+function taskLabel(t){
+  return (t.emoji ? t.emoji + ' ' : '') + t.label;
+}
+
 function renderTaskList(){
   const listEl = document.getElementById('taskList');
   listEl.innerHTML = '';
   listEl.classList.remove('loading');
 
   currentTasks.forEach(t => {
-    const done = !!currentChecks[t.id];
+    const st = currentChecks[t.id] || { done: false, cancelled: false };
     const div = document.createElement('div');
-    div.className = 'task' + (done ? ' done':'');
+    div.className = 'task' + (st.done ? ' done':'') + (st.cancelled ? ' cancelled':'');
     div.dataset.taskId = t.id;
     div.innerHTML = `
-      <div class="checkbox">${done ? '✓':''}</div>
+      <div class="checkbox">${st.cancelled ? '–' : (st.done ? '✓':'')}</div>
       <div class="task-body">
         <div class="task-time">${t.time}</div>
-        <div class="task-label">${t.label}</div>
+        <div class="task-label">${taskLabel(t)}</div>
       </div>
+      <button class="task-cancel-btn" title="${st.cancelled ? 'Reactivar' : 'Cancelar por hoy'}">${st.cancelled ? '↺' : '⊘'}</button>
       ${t.custom ? '<div class="task-delete" title="Eliminar">✕</div>' : ''}
     `;
-    div.querySelector('.task-body').onclick = () => toggleTask(t.id);
-    div.querySelector('.checkbox').onclick = () => toggleTask(t.id);
+    const doToggle = () => { if(!st.cancelled) toggleTask(t.id); };
+    div.querySelector('.task-body').onclick = doToggle;
+    div.querySelector('.checkbox').onclick = doToggle;
+    div.querySelector('.task-cancel-btn').onclick = (e) => {
+      e.stopPropagation();
+      toggleCancel(t.id);
+    };
     if(t.custom){
       div.querySelector('.task-delete').onclick = async (e) => {
         e.stopPropagation();
@@ -726,8 +880,9 @@ function renderTaskList(){
 }
 
 function updateProgress(){
-  const doneCount = currentTasks.filter(t => currentChecks[t.id]).length;
-  const pct = currentTasks.length ? Math.round((doneCount/currentTasks.length)*100) : 0;
+  const countable = currentTasks.filter(t => !(currentChecks[t.id] && currentChecks[t.id].cancelled));
+  const doneCount = countable.filter(t => currentChecks[t.id] && currentChecks[t.id].done).length;
+  const pct = countable.length ? Math.round((doneCount/countable.length)*100) : 0;
   document.getElementById('progressPct').textContent = pct + '%';
   document.getElementById('progressBar').style.width = pct + '%';
 }
@@ -739,8 +894,8 @@ async function toggleTask(taskId){
   pendingTasks.add(taskId);
 
   const div = document.querySelector(`[data-task-id="${taskId}"]`);
-  const prevDone = !!currentChecks[taskId];
-  const nowDone = !prevDone;
+  const prevState = currentChecks[taskId] || { done: false, cancelled: false };
+  const nowDone = !prevState.done;
   const checkboxEl = div ? div.querySelector('.checkbox') : null;
 
   // Show a loading state — no success claimed yet
@@ -749,7 +904,7 @@ async function toggleTask(taskId){
     if(checkboxEl) checkboxEl.innerHTML = '<span class="spinner"></span>';
   }
 
-  const attempted = {...currentChecks, [taskId]: nowDone};
+  const attempted = {...currentChecks, [taskId]: { done: nowDone, cancelled: prevState.cancelled }};
 
   try{
     await saveChecks(currentDateKey, attempted);
@@ -767,9 +922,34 @@ async function toggleTask(taskId){
     if(div){
       div.classList.remove('pending');
       div.classList.add('error');
-      if(checkboxEl) checkboxEl.textContent = prevDone ? '✓' : '';
+      if(checkboxEl) checkboxEl.textContent = prevState.done ? '✓' : '';
       setTimeout(() => div.classList.remove('error'), 600);
     }
+    alert('No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo.');
+  }finally{
+    pendingTasks.delete(taskId);
+  }
+}
+
+async function toggleCancel(taskId){
+  if(pendingTasks.has(taskId)) return;
+  pendingTasks.add(taskId);
+
+  const div = document.querySelector(`[data-task-id="${taskId}"]`);
+  const prevState = currentChecks[taskId] || { done: false, cancelled: false };
+  const nowCancelled = !prevState.cancelled;
+  if(div) div.classList.add('pending');
+
+  const attempted = {...currentChecks, [taskId]: { done: prevState.done, cancelled: nowCancelled }};
+
+  try{
+    await saveChecks(currentDateKey, attempted);
+    currentChecks = attempted;
+    renderTaskList();
+    updateProgress();
+  }catch(e){
+    console.error('No se pudo actualizar el estado de cancelación:', e);
+    if(div) div.classList.remove('pending');
     alert('No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo.');
   }finally{
     pendingTasks.delete(taskId);
@@ -816,11 +996,12 @@ function getTasksForDow(dow, customAll){
   const baseTasks = TASKS[dayType];
   const customForDay = customAll
     .filter(ct => ct.day === dow)
-    .map(ct => ({id: ct.id, time: formatTimeLabel(ct.time, ct.duration), label: ct.label, custom: true}));
+    .map(ct => ({id: ct.id, time: formatTimeLabel(ct.time, ct.duration), label: ct.label, emoji: ct.emoji || null, custom: true}));
   return [...baseTasks, ...customForDay];
 }
 
 async function render(){
+  showLoader();
   renderDayTabs();
   currentDateKey = dateKeyForDow(selectedDow);
   document.getElementById('dateLabel').textContent = DAY_NAMES[selectedDow] + ' · ' + currentDateKey;
@@ -834,6 +1015,7 @@ async function render(){
 
   renderTaskList();
   updateProgress();
+  hideLoader();
 }
 
 document.getElementById('resetBtn').onclick = async () => {
@@ -856,11 +1038,20 @@ document.getElementById('resetBtn').onclick = async () => {
   }
 };
 
+document.querySelectorAll('.emoji-option').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.emoji-option').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    document.getElementById('newEmoji').value = btn.dataset.emoji;
+  };
+});
+
 document.getElementById('addBtn').onclick = async () => {
   const name = document.getElementById('newName').value.trim();
   const day = Number(document.getElementById('newDay').value);
   const time = document.getElementById('newTime').value;
   const duration = document.getElementById('newDuration').value;
+  const emoji = document.getElementById('newEmoji').value.trim();
 
   if(!name){
     alert('Ponle un nombre a la actividad.');
@@ -878,13 +1069,16 @@ document.getElementById('addBtn').onclick = async () => {
       label: name,
       day: day,
       time: time,
-      duration: duration ? Number(duration) : null
+      duration: duration ? Number(duration) : null,
+      emoji: emoji || null
     });
     await saveCustomTasks(list);
 
     document.getElementById('newName').value = '';
     document.getElementById('newTime').value = '';
     document.getElementById('newDuration').value = '';
+    document.getElementById('newEmoji').value = '';
+    document.querySelectorAll('.emoji-option').forEach(b => b.classList.remove('selected'));
 
     selectedDow = day;
     render();
@@ -916,8 +1110,10 @@ document.getElementById('backHomeBtn').onclick = showHome;
 
 // ==================== STREAK ====================
 
-function ymd(date){
-  return date.toISOString().slice(0,10);
+function computeDayPct(tasks, checks){
+  const countable = tasks.filter(t => !(checks[t.id] && checks[t.id].cancelled));
+  const doneCount = countable.filter(t => checks[t.id] && checks[t.id].done).length;
+  return countable.length ? doneCount / countable.length : 0;
 }
 
 async function computeStreak(customAll){
@@ -928,8 +1124,7 @@ async function computeStreak(customAll){
     const dow = cursor.getDay();
     const tasks = getTasksForDow(dow, customAll);
     const checks = await loadChecks(key);
-    const doneCount = tasks.filter(t => checks[t.id]).length;
-    const pct = tasks.length ? doneCount / tasks.length : 0;
+    const pct = computeDayPct(tasks, checks);
 
     if(pct >= 0.5){
       streak++;
@@ -985,8 +1180,7 @@ async function renderCalendar(customAll){
   const results = await Promise.all(dateInfos.map(async info => {
     const tasks = getTasksForDow(info.dow, customAll);
     const checks = await loadChecks(info.key);
-    const doneCount = tasks.filter(t => checks[t.id]).length;
-    const pct = tasks.length ? doneCount / tasks.length : 0;
+    const pct = computeDayPct(tasks, checks);
     return {...info, pct};
   }));
 
@@ -1022,6 +1216,7 @@ document.getElementById('calNext').onclick = () => {
 };
 
 async function renderHome(){
+  showLoader();
   document.getElementById('streakNum').textContent = '…';
   const customAll = await loadCustomTasks();
   const [streak] = await Promise.all([
@@ -1029,6 +1224,7 @@ async function renderHome(){
     renderCalendar(customAll)
   ]);
   document.getElementById('streakNum').textContent = streak;
+  hideLoader();
 }
 
 showHome();
@@ -1057,9 +1253,11 @@ async function openDayDetail(dateKey, dow, customAll){
   document.getElementById('modalPct').textContent = 'Cargando...';
   document.getElementById('modalTaskList').innerHTML = '';
   document.getElementById('dayModalOverlay').classList.add('open');
+  showLoader();
 
   modalChecks = await loadChecks(dateKey);
   renderModalTasks();
+  hideLoader();
 }
 
 function closeDayDetail(){
@@ -1069,8 +1267,7 @@ function closeDayDetail(){
 }
 
 function updateModalPct(){
-  const doneCount = modalTasks.filter(t => modalChecks[t.id]).length;
-  const pct = modalTasks.length ? Math.round((doneCount/modalTasks.length)*100) : 0;
+  const pct = Math.round(computeDayPct(modalTasks, modalChecks) * 100);
   document.getElementById('modalPct').textContent = pct + '% completado';
 }
 
@@ -1078,20 +1275,25 @@ function renderModalTasks(){
   const listEl = document.getElementById('modalTaskList');
   listEl.innerHTML = '';
   modalTasks.forEach(t => {
-    const done = !!modalChecks[t.id];
+    const st = modalChecks[t.id] || { done: false, cancelled: false };
     const div = document.createElement('div');
-    div.className = 'task' + (done ? ' done' : '');
+    div.className = 'task' + (st.done ? ' done' : '') + (st.cancelled ? ' cancelled' : '');
     div.dataset.taskId = t.id;
     div.innerHTML = `
-      <div class="checkbox">${done ? '✓' : ''}</div>
+      <div class="checkbox">${st.cancelled ? '–' : (st.done ? '✓' : '')}</div>
       <div class="task-body">
         <div class="task-time">${t.time}</div>
-        <div class="task-label">${t.label}</div>
+        <div class="task-label">${taskLabel(t)}</div>
       </div>
+      <button class="task-cancel-btn" title="${st.cancelled ? 'Reactivar' : 'Cancelar por hoy'}">${st.cancelled ? '↺' : '⊘'}</button>
     `;
-    const toggle = () => toggleModalTask(t.id);
+    const toggle = () => { if(!st.cancelled) toggleModalTask(t.id); };
     div.querySelector('.task-body').onclick = toggle;
     div.querySelector('.checkbox').onclick = toggle;
+    div.querySelector('.task-cancel-btn').onclick = (e) => {
+      e.stopPropagation();
+      toggleModalCancel(t.id);
+    };
     listEl.appendChild(div);
   });
   updateModalPct();
@@ -1103,15 +1305,15 @@ async function toggleModalTask(taskId){
 
   const div = document.querySelector(`#modalTaskList [data-task-id="${taskId}"]`);
   const checkboxEl = div ? div.querySelector('.checkbox') : null;
-  const prevDone = !!modalChecks[taskId];
-  const nowDone = !prevDone;
+  const prevState = modalChecks[taskId] || { done: false, cancelled: false };
+  const nowDone = !prevState.done;
 
   if(div){
     div.classList.add('pending');
     if(checkboxEl) checkboxEl.innerHTML = '<span class="spinner"></span>';
   }
 
-  const attempted = {...modalChecks, [taskId]: nowDone};
+  const attempted = {...modalChecks, [taskId]: { done: nowDone, cancelled: prevState.cancelled }};
 
   try{
     await saveChecks(modalDateKey, attempted);
@@ -1128,9 +1330,33 @@ async function toggleModalTask(taskId){
     if(div){
       div.classList.remove('pending');
       div.classList.add('error');
-      if(checkboxEl) checkboxEl.textContent = prevDone ? '✓' : '';
+      if(checkboxEl) checkboxEl.textContent = prevState.done ? '✓' : '';
       setTimeout(() => div.classList.remove('error'), 600);
     }
+    alert('No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo.');
+  }finally{
+    modalPending.delete(taskId);
+  }
+}
+
+async function toggleModalCancel(taskId){
+  if(modalPending.has(taskId)) return;
+  modalPending.add(taskId);
+
+  const div = document.querySelector(`#modalTaskList [data-task-id="${taskId}"]`);
+  const prevState = modalChecks[taskId] || { done: false, cancelled: false };
+  const nowCancelled = !prevState.cancelled;
+  if(div) div.classList.add('pending');
+
+  const attempted = {...modalChecks, [taskId]: { done: prevState.done, cancelled: nowCancelled }};
+
+  try{
+    await saveChecks(modalDateKey, attempted);
+    modalChecks = attempted;
+    renderModalTasks();
+  }catch(e){
+    console.error('No se pudo actualizar (modal):', e);
+    if(div) div.classList.remove('pending');
     alert('No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo.');
   }finally{
     modalPending.delete(taskId);
