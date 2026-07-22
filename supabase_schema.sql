@@ -5,6 +5,7 @@ create table if not exists checks (
   task_id text not null,         -- id de la actividad (ej. 'proj_am', 'gym', 'custom_172...')
   done boolean not null default false,
   cancelled boolean not null default false, -- actividad cancelada ese día (no cuenta en el %)
+  note text,                     -- nota o frase motivacional para esa actividad ese día
   updated_at timestamptz not null default now(),
   unique (date_key, task_id)
 );

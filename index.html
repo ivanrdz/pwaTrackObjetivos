@@ -128,15 +128,20 @@
   }
   .task{
     display:flex;
-    align-items:center;
-    gap:12px;
+    flex-direction:column;
+    gap:0;
     background:var(--card);
     border:1px solid var(--border);
     border-radius:12px;
     padding:12px 14px;
     margin-bottom:8px;
-    cursor:pointer;
     transition:background .15s, opacity .15s;
+  }
+  .task-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    cursor:pointer;
   }
   .task:hover{background:var(--card2);}
   .task.done{opacity:0.55;}
@@ -281,6 +286,39 @@
   .task.cancelled .task-label{text-decoration:line-through;}
   .task.cancelled .task-cancel-btn{color:var(--accent2);}
 
+  .task-note-btn{
+    flex:0 0 auto;
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-size:0.95rem;
+    padding:4px 6px;
+    cursor:pointer;
+    border-radius:6px;
+    opacity:0.55;
+  }
+  .task-note-btn:hover{background:var(--card2);opacity:1;}
+  .task-note-btn.has-note{opacity:1;color:var(--accent);}
+  .task-note-wrap{
+    display:none;
+    margin-top:8px;
+    padding-left:34px;
+  }
+  .task-note-wrap.open{display:block;}
+  .task-note-input{
+    width:100%;
+    background:var(--card2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:8px 10px;
+    color:var(--text);
+    font-size:0.83rem;
+    font-family:inherit;
+    resize:vertical;
+    min-height:48px;
+  }
+  .task-note-input:focus{outline:none;border-color:var(--accent);}
+
   .global-loader{
     display:none;
     position:fixed;
@@ -358,6 +396,13 @@
   .streak-fire{font-size:2.2rem;line-height:1;}
   .streak-num{font-size:1.6rem;font-weight:800;color:var(--accent2);}
   .streak-label{font-size:0.8rem;color:var(--muted);}
+  .quote-card{
+    font-size:0.85rem;
+    font-style:italic;
+    color:var(--muted);
+    text-align:center;
+    padding:2px 8px 18px;
+  }
   .cal-nav{
     display:flex;
     align-items:center;
@@ -502,6 +547,8 @@
       </div>
     </div>
 
+    <div class="quote-card" id="quoteCard">—</div>
+
     <div class="cal-nav">
       <button id="calPrev">‹</button>
       <div class="cal-month-label" id="calMonthLabel">—</div>
@@ -627,6 +674,37 @@ function toggleTheme(){
 
 document.getElementById('themeToggleBtn').onclick = toggleTheme;
 
+const MOTIVATIONAL_QUOTES = [
+  'El que persevera, alcanza.',
+  'Un día a la vez, un check a la vez.',
+  'La disciplina le gana al ánimo.',
+  'No se trata de ser perfecto, se trata de no rendirte.',
+  'Hoy es un buen día para avanzar un poco más.',
+  'Pequeños pasos todos los días ganan carreras largas.',
+  'Tu único competidor es quien fuiste ayer.',
+  'La constancia convierte lo difícil en fácil.',
+  'Hazlo aunque no tengas ganas — las ganas llegan después.',
+  'El progreso rara vez se ve grande día a día, pero se acumula.',
+  'Cada actividad marcada es una promesa cumplida contigo mismo.',
+  'No busques motivación, busca disciplina.',
+  'El hábito es más fuerte que la inspiración.',
+  'Lo que se mide, mejora.',
+  'La racha no se rompe por un mal día, se rompe por rendirte.',
+  'Enfócate en el proceso, el resultado llega solo.',
+  'Vas mejor de lo que crees.',
+  'El descanso también es parte del plan, no lo olvides.',
+  'Hoy puede ser el día que recuerdes como el del cambio.',
+  'Nadie dijo que sería fácil, pero vale la pena.',
+];
+
+function showRandomQuote(){
+  const el = document.getElementById('quoteCard');
+  if(!el) return;
+  const idx = Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length);
+  el.textContent = '"' + MOTIVATIONAL_QUOTES[idx] + '"';
+}
+showRandomQuote();
+
 const DAY_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const SHORT_NAMES = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
@@ -742,7 +820,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 async function loadChecks(dateKey){
   const { data, error } = await sb
     .from('checks')
-    .select('task_id, done, cancelled')
+    .select('task_id, done, cancelled, note')
     .eq('date_key', dateKey);
 
   if(error){
@@ -751,7 +829,7 @@ async function loadChecks(dateKey){
   }
   const result = {};
   (data || []).forEach(row => {
-    result[row.task_id] = { done: !!row.done, cancelled: !!row.cancelled };
+    result[row.task_id] = { done: !!row.done, cancelled: !!row.cancelled, note: row.note || '' };
   });
   return result;
 }
@@ -778,6 +856,7 @@ async function saveChecks(dateKey, state){
       task_id: taskId,
       done: !!(state[taskId] && state[taskId].done),
       cancelled: !!(state[taskId] && state[taskId].cancelled),
+      note: (state[taskId] && state[taskId].note) || null,
       updated_at: new Date().toISOString()
     }));
     if(rows.length === 0) return true;
@@ -840,24 +919,38 @@ function taskLabel(t){
   return (t.emoji ? t.emoji + ' ' : '') + t.label;
 }
 
+function escapeHtml(str){
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function renderTaskList(){
   const listEl = document.getElementById('taskList');
   listEl.innerHTML = '';
   listEl.classList.remove('loading');
 
   currentTasks.forEach(t => {
-    const st = currentChecks[t.id] || { done: false, cancelled: false };
+    const st = currentChecks[t.id] || { done: false, cancelled: false, note: '' };
     const div = document.createElement('div');
     div.className = 'task' + (st.done ? ' done':'') + (st.cancelled ? ' cancelled':'');
     div.dataset.taskId = t.id;
     div.innerHTML = `
-      <div class="checkbox">${st.cancelled ? '–' : (st.done ? '✓':'')}</div>
-      <div class="task-body">
-        <div class="task-time">${t.time}</div>
-        <div class="task-label">${taskLabel(t)}</div>
+      <div class="task-row">
+        <div class="checkbox">${st.cancelled ? '–' : (st.done ? '✓':'')}</div>
+        <div class="task-body">
+          <div class="task-time">${t.time}</div>
+          <div class="task-label">${taskLabel(t)}</div>
+        </div>
+        <button class="task-note-btn${st.note ? ' has-note':''}" title="Nota">📝</button>
+        <button class="task-cancel-btn" title="${st.cancelled ? 'Reactivar' : 'Cancelar por hoy'}">${st.cancelled ? '↺' : '⊘'}</button>
+        ${t.custom ? '<div class="task-delete" title="Eliminar">✕</div>' : ''}
       </div>
-      <button class="task-cancel-btn" title="${st.cancelled ? 'Reactivar' : 'Cancelar por hoy'}">${st.cancelled ? '↺' : '⊘'}</button>
-      ${t.custom ? '<div class="task-delete" title="Eliminar">✕</div>' : ''}
+      <div class="task-note-wrap">
+        <textarea class="task-note-input" placeholder="Nota o frase motivacional para esta actividad...">${escapeHtml(st.note)}</textarea>
+      </div>
     `;
     const doToggle = () => { if(!st.cancelled) toggleTask(t.id); };
     div.querySelector('.task-body').onclick = doToggle;
@@ -866,6 +959,15 @@ function renderTaskList(){
       e.stopPropagation();
       toggleCancel(t.id);
     };
+    div.querySelector('.task-note-btn').onclick = (e) => {
+      e.stopPropagation();
+      const wrap = div.querySelector('.task-note-wrap');
+      wrap.classList.toggle('open');
+      if(wrap.classList.contains('open')) wrap.querySelector('textarea').focus();
+    };
+    div.querySelector('.task-note-input').addEventListener('blur', (e) => {
+      saveNote(t.id, e.target.value);
+    });
     if(t.custom){
       div.querySelector('.task-delete').onclick = async (e) => {
         e.stopPropagation();
@@ -877,6 +979,30 @@ function renderTaskList(){
     }
     listEl.appendChild(div);
   });
+}
+
+async function saveNote(taskId, noteValue){
+  const prevState = currentChecks[taskId] || { done: false, cancelled: false, note: '' };
+  if((prevState.note || '') === noteValue) return; // no change
+
+  const div = document.querySelector(`[data-task-id="${taskId}"]`);
+  const btn = div ? div.querySelector('.task-note-btn') : null;
+  if(btn) btn.textContent = '⏳';
+
+  const attempted = {...currentChecks, [taskId]: { done: prevState.done, cancelled: prevState.cancelled, note: noteValue }};
+
+  try{
+    await saveChecks(currentDateKey, attempted);
+    currentChecks = attempted;
+    if(btn){
+      btn.textContent = '📝';
+      btn.classList.toggle('has-note', !!noteValue);
+    }
+  }catch(e){
+    console.error('No se pudo guardar la nota:', e);
+    if(btn) btn.textContent = '📝';
+    alert('No se pudo guardar la nota. Revisa tu conexión e intenta de nuevo.');
+  }
 }
 
 function updateProgress(){
@@ -894,7 +1020,7 @@ async function toggleTask(taskId){
   pendingTasks.add(taskId);
 
   const div = document.querySelector(`[data-task-id="${taskId}"]`);
-  const prevState = currentChecks[taskId] || { done: false, cancelled: false };
+  const prevState = currentChecks[taskId] || { done: false, cancelled: false, note: '' };
   const nowDone = !prevState.done;
   const checkboxEl = div ? div.querySelector('.checkbox') : null;
 
@@ -904,7 +1030,7 @@ async function toggleTask(taskId){
     if(checkboxEl) checkboxEl.innerHTML = '<span class="spinner"></span>';
   }
 
-  const attempted = {...currentChecks, [taskId]: { done: nowDone, cancelled: prevState.cancelled }};
+  const attempted = {...currentChecks, [taskId]: { done: nowDone, cancelled: prevState.cancelled, note: prevState.note }};
 
   try{
     await saveChecks(currentDateKey, attempted);
@@ -936,11 +1062,11 @@ async function toggleCancel(taskId){
   pendingTasks.add(taskId);
 
   const div = document.querySelector(`[data-task-id="${taskId}"]`);
-  const prevState = currentChecks[taskId] || { done: false, cancelled: false };
+  const prevState = currentChecks[taskId] || { done: false, cancelled: false, note: '' };
   const nowCancelled = !prevState.cancelled;
   if(div) div.classList.add('pending');
 
-  const attempted = {...currentChecks, [taskId]: { done: prevState.done, cancelled: nowCancelled }};
+  const attempted = {...currentChecks, [taskId]: { done: prevState.done, cancelled: nowCancelled, note: prevState.note }};
 
   try{
     await saveChecks(currentDateKey, attempted);
@@ -1275,17 +1401,23 @@ function renderModalTasks(){
   const listEl = document.getElementById('modalTaskList');
   listEl.innerHTML = '';
   modalTasks.forEach(t => {
-    const st = modalChecks[t.id] || { done: false, cancelled: false };
+    const st = modalChecks[t.id] || { done: false, cancelled: false, note: '' };
     const div = document.createElement('div');
     div.className = 'task' + (st.done ? ' done' : '') + (st.cancelled ? ' cancelled' : '');
     div.dataset.taskId = t.id;
     div.innerHTML = `
-      <div class="checkbox">${st.cancelled ? '–' : (st.done ? '✓' : '')}</div>
-      <div class="task-body">
-        <div class="task-time">${t.time}</div>
-        <div class="task-label">${taskLabel(t)}</div>
+      <div class="task-row">
+        <div class="checkbox">${st.cancelled ? '–' : (st.done ? '✓' : '')}</div>
+        <div class="task-body">
+          <div class="task-time">${t.time}</div>
+          <div class="task-label">${taskLabel(t)}</div>
+        </div>
+        <button class="task-note-btn${st.note ? ' has-note':''}" title="Nota">📝</button>
+        <button class="task-cancel-btn" title="${st.cancelled ? 'Reactivar' : 'Cancelar por hoy'}">${st.cancelled ? '↺' : '⊘'}</button>
       </div>
-      <button class="task-cancel-btn" title="${st.cancelled ? 'Reactivar' : 'Cancelar por hoy'}">${st.cancelled ? '↺' : '⊘'}</button>
+      <div class="task-note-wrap">
+        <textarea class="task-note-input" placeholder="Nota o frase motivacional para esta actividad...">${escapeHtml(st.note)}</textarea>
+      </div>
     `;
     const toggle = () => { if(!st.cancelled) toggleModalTask(t.id); };
     div.querySelector('.task-body').onclick = toggle;
@@ -1294,6 +1426,15 @@ function renderModalTasks(){
       e.stopPropagation();
       toggleModalCancel(t.id);
     };
+    div.querySelector('.task-note-btn').onclick = (e) => {
+      e.stopPropagation();
+      const wrap = div.querySelector('.task-note-wrap');
+      wrap.classList.toggle('open');
+      if(wrap.classList.contains('open')) wrap.querySelector('textarea').focus();
+    };
+    div.querySelector('.task-note-input').addEventListener('blur', (e) => {
+      saveModalNote(t.id, e.target.value);
+    });
     listEl.appendChild(div);
   });
   updateModalPct();
@@ -1305,7 +1446,7 @@ async function toggleModalTask(taskId){
 
   const div = document.querySelector(`#modalTaskList [data-task-id="${taskId}"]`);
   const checkboxEl = div ? div.querySelector('.checkbox') : null;
-  const prevState = modalChecks[taskId] || { done: false, cancelled: false };
+  const prevState = modalChecks[taskId] || { done: false, cancelled: false, note: '' };
   const nowDone = !prevState.done;
 
   if(div){
@@ -1313,7 +1454,7 @@ async function toggleModalTask(taskId){
     if(checkboxEl) checkboxEl.innerHTML = '<span class="spinner"></span>';
   }
 
-  const attempted = {...modalChecks, [taskId]: { done: nowDone, cancelled: prevState.cancelled }};
+  const attempted = {...modalChecks, [taskId]: { done: nowDone, cancelled: prevState.cancelled, note: prevState.note }};
 
   try{
     await saveChecks(modalDateKey, attempted);
@@ -1344,11 +1485,11 @@ async function toggleModalCancel(taskId){
   modalPending.add(taskId);
 
   const div = document.querySelector(`#modalTaskList [data-task-id="${taskId}"]`);
-  const prevState = modalChecks[taskId] || { done: false, cancelled: false };
+  const prevState = modalChecks[taskId] || { done: false, cancelled: false, note: '' };
   const nowCancelled = !prevState.cancelled;
   if(div) div.classList.add('pending');
 
-  const attempted = {...modalChecks, [taskId]: { done: prevState.done, cancelled: nowCancelled }};
+  const attempted = {...modalChecks, [taskId]: { done: prevState.done, cancelled: nowCancelled, note: prevState.note }};
 
   try{
     await saveChecks(modalDateKey, attempted);
@@ -1360,6 +1501,30 @@ async function toggleModalCancel(taskId){
     alert('No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo.');
   }finally{
     modalPending.delete(taskId);
+  }
+}
+
+async function saveModalNote(taskId, noteValue){
+  const prevState = modalChecks[taskId] || { done: false, cancelled: false, note: '' };
+  if((prevState.note || '') === noteValue) return;
+
+  const div = document.querySelector(`#modalTaskList [data-task-id="${taskId}"]`);
+  const btn = div ? div.querySelector('.task-note-btn') : null;
+  if(btn) btn.textContent = '⏳';
+
+  const attempted = {...modalChecks, [taskId]: { done: prevState.done, cancelled: prevState.cancelled, note: noteValue }};
+
+  try{
+    await saveChecks(modalDateKey, attempted);
+    modalChecks = attempted;
+    if(btn){
+      btn.textContent = '📝';
+      btn.classList.toggle('has-note', !!noteValue);
+    }
+  }catch(e){
+    console.error('No se pudo guardar la nota (modal):', e);
+    if(btn) btn.textContent = '📝';
+    alert('No se pudo guardar la nota. Revisa tu conexión e intenta de nuevo.');
   }
 }
 
