@@ -495,6 +495,45 @@
     letter-spacing:0.01em;
   }
   .go-week-btn:hover{opacity:0.92;}
+  .admin-btn{
+    width:100%;
+    background:var(--card);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:14px;
+    padding:14px;
+    font-size:0.95rem;
+    font-weight:700;
+    cursor:pointer;
+    margin-top:10px;
+  }
+  .admin-btn:hover{border-color:var(--accent);}
+  .user-card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:16px 18px;
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .user-card-email{
+    font-size:0.9rem;
+    font-weight:600;
+    word-break:break-all;
+  }
+  .user-card-count{
+    flex:0 0 auto;
+    background:var(--card2);
+    border-radius:20px;
+    padding:6px 14px;
+    font-size:0.85rem;
+    font-weight:700;
+    color:var(--accent);
+    white-space:nowrap;
+  }
   .back-btn{
     background:none;
     border:none;
@@ -605,6 +644,16 @@
     <div class="cal-grid" id="calGrid"></div>
 
     <button class="go-week-btn" id="goWeekBtn">Ver mi semana →</button>
+
+    <button class="admin-btn" id="goAdminBtn" style="display:none;">👑 Ver usuarios</button>
+  </div>
+
+  <!-- ==================== ADMIN VIEW ==================== -->
+  <div id="adminView" style="display:none;">
+    <button class="back-btn" id="backHomeFromAdminBtn">‹ Inicio</button>
+    <h1>Usuarios registrados</h1>
+    <div class="sub" id="adminSub">Cargando...</div>
+    <div id="adminUserList"></div>
   </div>
 
   <!-- ==================== WEEK VIEW ==================== -->
@@ -1207,6 +1256,12 @@ document.getElementById('addBtn').onclick = async () => {
 
 // ==================== VIEW SWITCHING ====================
 
+const ADMIN_EMAIL = 'ivan.rodriguez.jaramillo@gmail.com';
+
+function isAdmin(){
+  return !!(currentUser && currentUser.email === ADMIN_EMAIL);
+}
+
 function showWeek(){
   document.getElementById('homeView').style.display = 'none';
   document.getElementById('weekView').style.display = 'block';
@@ -1215,12 +1270,51 @@ function showWeek(){
 
 function showHome(){
   document.getElementById('weekView').style.display = 'none';
+  document.getElementById('adminView').style.display = 'none';
   document.getElementById('homeView').style.display = 'block';
   renderHome();
 }
 
+function showAdmin(){
+  document.getElementById('homeView').style.display = 'none';
+  document.getElementById('adminView').style.display = 'block';
+  renderAdmin();
+}
+
+async function renderAdmin(){
+  showLoader();
+  const listEl = document.getElementById('adminUserList');
+  const subEl = document.getElementById('adminSub');
+  subEl.textContent = 'Cargando...';
+  listEl.innerHTML = '';
+
+  const { data, error } = await sb.rpc('get_user_task_counts');
+  hideLoader();
+
+  if(error){
+    console.error('Error cargando usuarios', error);
+    subEl.textContent = 'No se pudo cargar la lista.';
+    return;
+  }
+
+  const users = data || [];
+  subEl.textContent = users.length + ' usuario' + (users.length === 1 ? '' : 's') + ' registrado' + (users.length === 1 ? '' : 's');
+
+  users.forEach(u => {
+    const card = document.createElement('div');
+    card.className = 'user-card';
+    card.innerHTML = `
+      <div class="user-card-email">${escapeHtml(u.email || '(sin correo)')}</div>
+      <div class="user-card-count">${u.task_count} tarea${u.task_count === 1 ? '' : 's'}</div>
+    `;
+    listEl.appendChild(card);
+  });
+}
+
 document.getElementById('goWeekBtn').onclick = showWeek;
 document.getElementById('backHomeBtn').onclick = showHome;
+document.getElementById('goAdminBtn').onclick = showAdmin;
+document.getElementById('backHomeFromAdminBtn').onclick = showHome;
 
 // ==================== STREAK ====================
 
@@ -1358,6 +1452,8 @@ function showApp(){
 function updateUserSub(){
   const el = document.getElementById('userSub');
   if(el) el.textContent = (currentUser && currentUser.email) ? currentUser.email : 'Tu progreso día a día';
+  const adminBtn = document.getElementById('goAdminBtn');
+  if(adminBtn) adminBtn.style.display = isAdmin() ? 'block' : 'none';
 }
 
 document.getElementById('googleSignInBtn').onclick = async () => {
