@@ -45,6 +45,7 @@ Ya te va a quedar como un ícono más en tu celular, y abre en pantalla completa
 - Antes de desplegar, corre `supabase_schema.sql` en el SQL Editor de tu proyecto de Supabase para crear las tablas.
 - **Si ya tenías la app funcionando antes de este cambio**, corre también `migration_v2.sql` y `migration_v3.sql` una sola vez cada uno — agregan las columnas nuevas (cancelar actividad, emoji, notas) sin borrar tus datos existentes.
 - **Autenticación con Google:** sigue `migration_v4_auth.sql` paso a paso (tiene instrucciones dentro) para agregar login y que cada usuario vea solo sus propios datos. Necesitas configurar el proveedor de Google en Supabase primero — ver instrucciones que te dio Claude en el chat.
+- **Multi-usuario (horario en blanco para nuevos usuarios):** sigue `migration_v5_multiuser.sql` — convierte tu horario (antes escrito en el código) en tus propias actividades guardadas en la base de datos, y ajusta la tabla para que cada usuario nuevo empiece sin actividades predefinidas.
 - La URL y la key pública de Supabase están directamente en `index.html` (son seguras de exponer en el navegador; el control de acceso real vive en las políticas de RLS de las tablas, no en ocultar la key).
 - El Service Worker (`sw.js`) cachea los archivos estáticos para que la app cargue offline, pero necesitas conexión para leer/guardar tus checks (viven en Supabase, no local).
 - El tema claro/oscuro se guarda en `localStorage` (es solo una preferencia visual, no tus datos).

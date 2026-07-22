@@ -755,83 +755,10 @@ showRandomQuote();
 const DAY_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const SHORT_NAMES = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
-// Task templates by day type
-const TASKS = {
-  office: [ // Martes / Jueves
-    {id:'wake', time:'04:30', label:'Despertar'},
-    {id:'gym_am', time:'05:00–06:00', label:'Gimnasio (mañana)'},
-    {id:'proj_am', time:'06:00–07:00', label:'Proyectos de software'},
-    {id:'shower', time:'07:00–07:30', label:'Bañarse y prepararse'},
-    {id:'commute', time:'07:30–08:00', label:'Ir al trabajo'},
-    {id:'daily', time:'08:45–09:00', label:'Junta daily Frisa'},
-    {id:'proj_2', time:'09:20–10:30', label:'Proyectos de software'},
-    {id:'work_office', time:'08:00–17:00', label:'Oficina (Frisa)'},
-    {id:'gym', time:'18:00–20:00', label:'Gimnasio'},
-    {id:'figma_course', time:'20:00–20:30', label:'Ver curso de Figma'},
-    {id:'reading', time:'21:00–21:20', label:'Lectura (10–20 min)'},
-    {id:'sleep', time:'22:00', label:'Dormir'},
-  ],
-  lunes: [ // Lunes
-    {id:'wake', time:'04:30', label:'Despertar'},
-    {id:'gym_am', time:'05:00–06:00', label:'Gimnasio (mañana)'},
-    {id:'work_home', time:'—', label:'Trabajo Frisa (home office)'},
-    {id:'daily', time:'08:45–09:00', label:'Junta daily Frisa'},
-    {id:'proj_2', time:'09:20–10:30', label:'Proyectos de software'},
-    {id:'agile', time:'10:00', label:'Taller Agile Frisa'},
-    {id:'ex1', time:'11:00', label:'Ejercicio rápido: 10 lagartijas, 10 abs, 10 sentadillas'},
-    {id:'udemy', time:'14:00–15:00', label:'Curso de Claude en Udemy'},
-    {id:'ex2', time:'15:00', label:'Ejercicio rápido #2'},
-    {id:'frisa_course', time:'15:00', label:'Curso: Frisa Development'},
-    {id:'proj_pm', time:'15:00–17:00', label:'Proyectos de software (2h)'},
-    {id:'gym', time:'18:00–20:00', label:'Gimnasio'},
-    {id:'figma_course', time:'20:00–20:30', label:'Ver curso de Figma'},
-    {id:'reading', time:'21:00–21:20', label:'Lectura (10–20 min)'},
-    {id:'sleep', time:'22:00', label:'Dormir'},
-  ],
-  viernes: [ // Viernes
-    {id:'wake', time:'04:30', label:'Despertar'},
-    {id:'gym_am', time:'05:00–06:00', label:'Gimnasio (mañana)'},
-    {id:'work_home', time:'—', label:'Trabajo Frisa (home office)'},
-    {id:'daily', time:'08:45–09:00', label:'Junta daily Frisa'},
-    {id:'proj_2', time:'09:20–10:30', label:'Proyectos de software'},
-    {id:'ex1', time:'11:00', label:'Ejercicio rápido: 10 lagartijas, 10 abs, 10 sentadillas'},
-    {id:'udemy', time:'14:00–15:00', label:'Curso de Claude en Udemy'},
-    {id:'ex2', time:'15:00', label:'Ejercicio rápido #2'},
-    {id:'proj_pm', time:'15:00–17:00', label:'Proyectos de software (2h)'},
-    {id:'gym', time:'18:00–20:00', label:'Gimnasio'},
-    {id:'figma_course', time:'20:00–20:30', label:'Ver curso de Figma'},
-    {id:'reading', time:'21:00–21:20', label:'Lectura (10–20 min)'},
-    {id:'sleep', time:'22:00', label:'Dormir'},
-  ],
-  miercoles: [ // Miércoles
-    {id:'wake', time:'04:30', label:'Despertar'},
-    {id:'gym_am', time:'05:00–06:00', label:'Gimnasio (mañana)'},
-    {id:'work_home', time:'—', label:'Trabajo Frisa (home office)'},
-    {id:'daily', time:'08:45–09:00', label:'Junta daily Frisa'},
-    {id:'proj_2', time:'09:20–10:30', label:'Proyectos de software'},
-    {id:'ex1', time:'11:00', label:'Ejercicio rápido: 10 lagartijas, 10 abs, 10 sentadillas'},
-    {id:'udemy', time:'14:00–15:00', label:'Curso de Claude en Udemy'},
-    {id:'ex2', time:'15:00', label:'Ejercicio rápido #2'},
-    {id:'novia', time:'16:00–17:00', label:'Ir a casa de tu novia (apoyar su emprendimiento)'},
-    {id:'figma_course', time:'20:00–20:30', label:'Ver curso de Figma'},
-    {id:'reading', time:'21:00–21:20', label:'Lectura (10–20 min)'},
-    {id:'sleep', time:'22:00', label:'Dormir'},
-  ],
-  weekend: [ // Sábado / Domingo
-    {id:'novia_day', time:'Todo el día', label:'Tiempo con tu novia'},
-    {id:'reading', time:'21:00–21:20', label:'Lectura (10–20 min)'},
-    {id:'sleep', time:'22:00', label:'Dormir'},
-  ]
-};
-
-function getDayType(dow){
-  // dow: 0=Dom,1=Lun,2=Mar,3=Mié,4=Jue,5=Vie,6=Sáb
-  if(dow===2||dow===4) return 'office';
-  if(dow===1) return 'lunes';
-  if(dow===5) return 'viernes';
-  if(dow===3) return 'miercoles';
-  return 'weekend';
-}
+// NOTE: activities used to be hardcoded here per day-of-week. Now every
+// activity (including what used to be "default") lives in the custom_tasks
+// table per user, so each new user starts with a blank schedule and builds
+// their own via "Agregar actividad".
 
 let selectedDow = new Date().getDay();
 let currentDateKey = null;
@@ -1018,15 +945,13 @@ function renderTaskList(){
     div.querySelector('.task-note-input').addEventListener('blur', (e) => {
       saveNote(t.id, e.target.value);
     });
-    if(t.custom){
-      div.querySelector('.task-delete').onclick = async (e) => {
-        e.stopPropagation();
-        const list = await loadCustomTasks();
-        const filtered = list.filter(ct => ct.id !== t.id);
-        await saveCustomTasks(filtered);
-        render();
-      };
-    }
+    div.querySelector('.task-delete').onclick = async (e) => {
+      e.stopPropagation();
+      const list = await loadCustomTasks();
+      const filtered = list.filter(ct => !(ct.id === t.id && ct.day === selectedDow));
+      await saveCustomTasks(filtered);
+      render();
+    };
     listEl.appendChild(div);
   });
 }
@@ -1168,12 +1093,9 @@ function renderDayTabs(){
 }
 
 function getTasksForDow(dow, customAll){
-  const dayType = getDayType(dow);
-  const baseTasks = TASKS[dayType];
-  const customForDay = customAll
+  return customAll
     .filter(ct => ct.day === dow)
     .map(ct => ({id: ct.id, time: formatTimeLabel(ct.time, ct.duration), label: ct.label, emoji: ct.emoji || null, custom: true}));
-  return [...baseTasks, ...customForDay];
 }
 
 async function render(){
@@ -1513,6 +1435,7 @@ function renderModalTasks(){
         </div>
         <button class="task-note-btn${st.note ? ' has-note':''}" title="Nota">📝</button>
         <button class="task-cancel-btn" title="${st.cancelled ? 'Reactivar' : 'Cancelar por hoy'}">${st.cancelled ? '↺' : '⊘'}</button>
+        <div class="task-delete" title="Eliminar">✕</div>
       </div>
       <div class="task-note-wrap">
         <textarea class="task-note-input" placeholder="Nota o frase motivacional para esta actividad...">${escapeHtml(st.note)}</textarea>
@@ -1524,6 +1447,14 @@ function renderModalTasks(){
     div.querySelector('.task-cancel-btn').onclick = (e) => {
       e.stopPropagation();
       toggleModalCancel(t.id);
+    };
+    div.querySelector('.task-delete').onclick = async (e) => {
+      e.stopPropagation();
+      const list = await loadCustomTasks();
+      const filtered = list.filter(ct => !(ct.id === t.id && ct.day === modalDow));
+      await saveCustomTasks(filtered);
+      modalTasks = modalTasks.filter(mt => mt.id !== t.id);
+      renderModalTasks();
     };
     div.querySelector('.task-note-btn').onclick = (e) => {
       e.stopPropagation();
