@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-rutina-v8';
+const CACHE_NAME = 'mi-rutina-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
