@@ -1093,10 +1093,25 @@ function renderDayTabs(){
   }
 }
 
+function timeSortKey(rawTime){
+  if(!rawTime) return 24 * 60; // no time set -> push to the end
+  const m = String(rawTime).match(/^(\d{1,2}):(\d{2})/);
+  if(!m) return 24 * 60; // not a parseable clock time (e.g. "—", "Todo el día") -> push to the end
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+
 function getTasksForDow(dow, customAll){
   return customAll
     .filter(ct => ct.day === dow)
-    .map(ct => ({id: ct.id, time: formatTimeLabel(ct.time, ct.duration), label: ct.label, emoji: ct.emoji || null, custom: true}));
+    .map(ct => ({
+      id: ct.id,
+      time: formatTimeLabel(ct.time, ct.duration),
+      label: ct.label,
+      emoji: ct.emoji || null,
+      custom: true,
+      _sortKey: timeSortKey(ct.time)
+    }))
+    .sort((a, b) => a._sortKey - b._sortKey);
 }
 
 async function render(){
