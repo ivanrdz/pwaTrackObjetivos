@@ -47,6 +47,7 @@
     align-items:center;
     justify-content:space-between;
   }
+  .header-actions{display:flex;gap:8px;}
   .theme-toggle-btn{
     background:var(--card);
     border:1px solid var(--border);
@@ -58,6 +59,37 @@
     line-height:1;
   }
   .theme-toggle-btn:hover{border-color:var(--accent);}
+
+  .auth-gate{
+    display:flex;
+    min-height:100vh;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .auth-card{
+    text-align:center;
+    max-width:340px;
+  }
+  .auth-fire{font-size:2.5rem;margin-bottom:8px;}
+  .auth-card h1{margin:0 0 8px;}
+  .auth-card p{color:var(--muted);margin:0 0 24px;font-size:0.9rem;}
+  .google-btn{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    width:100%;
+    background:#fff;
+    color:#1f1f1f;
+    border:1px solid #dadce0;
+    border-radius:10px;
+    padding:12px 16px;
+    font-size:0.92rem;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .google-btn:hover{background:#f7f7f7;}
   *{box-sizing:border-box;}
   body{
     margin:0;
@@ -527,16 +559,31 @@
 <body>
 <div class="global-loader" id="globalLoader"><div class="spinner-lg"></div></div>
 
-<div class="wrap">
+<div class="auth-gate" id="authGate">
+  <div class="auth-card">
+    <div class="auth-fire">🔥</div>
+    <h1>Mi Rutina</h1>
+    <p>Inicia sesión para ver y guardar tu progreso.</p>
+    <button id="googleSignInBtn" class="google-btn">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.7 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.9 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4c-7.5 0-13.9 4.3-17.1 10.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.4-1.9 14.2-5.1l-6.6-5.5C29.6 35.3 26.9 36 24 36c-5.4 0-9.9-3.3-11.6-7.9l-6.6 5.1C9.9 39.6 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.7 2.1-2.1 3.9-3.9 5.2l6.6 5.5C40.7 36.3 44 30.8 44 24c0-1.3-.1-2.7-.4-3.5z"/></svg>
+      Iniciar sesión con Google
+    </button>
+  </div>
+</div>
+
+<div class="wrap" id="appWrap" style="display:none;">
 
   <!-- ==================== HOME VIEW ==================== -->
   <div id="homeView">
     <div class="home-header">
       <div class="home-header-top">
         <h1>Mi Rutina</h1>
-        <button id="themeToggleBtn" class="theme-toggle-btn" title="Cambiar tema">🌙</button>
+        <div class="header-actions">
+          <button id="themeToggleBtn" class="theme-toggle-btn" title="Cambiar tema">🌙</button>
+          <button id="logoutBtn" class="theme-toggle-btn" title="Cerrar sesión">🚪</button>
+        </div>
       </div>
-      <div class="sub">Tu progreso día a día</div>
+      <div class="sub" id="userSub">Tu progreso día a día</div>
     </div>
 
     <div class="streak-card">
@@ -854,6 +901,7 @@ async function saveChecks(dateKey, state){
     const rows = Object.keys(state).map(taskId => ({
       date_key: dateKey,
       task_id: taskId,
+      user_id: currentUser ? currentUser.id : null,
       done: !!(state[taskId] && state[taskId].done),
       cancelled: !!(state[taskId] && state[taskId].cancelled),
       note: (state[taskId] && state[taskId].note) || null,
@@ -863,7 +911,7 @@ async function saveChecks(dateKey, state){
 
     const { error } = await sb
       .from('checks')
-      .upsert(rows, { onConflict: 'date_key,task_id' });
+      .upsert(rows, { onConflict: 'user_id,date_key,task_id' });
 
     if(error) throw error;
     return true;
@@ -886,11 +934,13 @@ async function saveCustomTasks(list){
   await withRetry(async () => {
     // Replace-all approach: simplest way to keep this in sync with the
     // in-memory list, since adds/deletes always pass the full current list.
+    // RLS scopes delete/insert to the current user automatically.
     const { error: delErr } = await sb.from('custom_tasks').delete().not('id', 'is', null);
     if(delErr) throw delErr;
 
     if(list.length > 0){
-      const { error: insErr } = await sb.from('custom_tasks').insert(list);
+      const rows = list.map(item => ({...item, user_id: currentUser ? currentUser.id : null}));
+      const { error: insErr } = await sb.from('custom_tasks').insert(rows);
       if(insErr) throw insErr;
     }
   });
@@ -1353,7 +1403,56 @@ async function renderHome(){
   hideLoader();
 }
 
-showHome();
+// ==================== AUTH ====================
+
+let currentUser = null;
+
+function showAuthGate(){
+  document.getElementById('authGate').style.display = 'flex';
+  document.getElementById('appWrap').style.display = 'none';
+}
+
+function showApp(){
+  document.getElementById('authGate').style.display = 'none';
+  document.getElementById('appWrap').style.display = 'block';
+}
+
+function updateUserSub(){
+  const el = document.getElementById('userSub');
+  if(el) el.textContent = (currentUser && currentUser.email) ? currentUser.email : 'Tu progreso día a día';
+}
+
+document.getElementById('googleSignInBtn').onclick = async () => {
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin }
+  });
+  if(error){
+    console.error('Error al iniciar sesión', error);
+    alert('No se pudo iniciar sesión con Google. Intenta de nuevo.');
+  }
+};
+
+document.getElementById('logoutBtn').onclick = async () => {
+  await sb.auth.signOut();
+};
+
+showLoader();
+sb.auth.onAuthStateChange((event, session) => {
+  const wasLoggedIn = !!currentUser;
+  currentUser = session ? session.user : null;
+  hideLoader();
+
+  if(currentUser){
+    updateUserSub();
+    if(!wasLoggedIn){
+      showApp();
+      showHome();
+    }
+  }else{
+    showAuthGate();
+  }
+});
 
 // ==================== DAY DETAIL MODAL ====================
 
